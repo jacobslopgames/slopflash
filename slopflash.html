@@ -1,0 +1,411 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0" />
+  <title>SlopFlash Archive & Ruffle Player</title>
+  <style>
+    * {
+      box-sizing: border-box;
+      margin: 0;
+      padding: 0;
+    }
+
+    body {
+      font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, Helvetica, Arial, sans-serif;
+      background-color: #121212;
+      color: #e0e0e0;
+      display: flex;
+      height: 100vh;
+      overflow: hidden;
+    }
+
+    /* Sidebar */
+    .sidebar {
+      width: 300px;
+      background-color: #1e1e1e;
+      border-right: 1px solid #333;
+      display: flex;
+      flex-direction: column;
+      height: 100%;
+    }
+
+    .sidebar-header {
+      padding: 16px;
+      border-bottom: 1px solid #333;
+    }
+
+    .sidebar-header h1 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #fff;
+      margin-bottom: 4px;
+    }
+
+    .sidebar-header p {
+      font-size: 12px;
+      color: #888;
+      margin-bottom: 12px;
+    }
+
+    .upload-btn {
+      display: block;
+      width: 100%;
+      padding: 8px 12px;
+      background-color: #2c2c2c;
+      color: #fff;
+      border: 1px solid #444;
+      border-radius: 4px;
+      font-size: 13px;
+      font-weight: 500;
+      text-align: center;
+      cursor: pointer;
+      transition: background-color 0.15s;
+      margin-bottom: 10px;
+    }
+
+    .upload-btn:hover {
+      background-color: #3a3a3a;
+    }
+
+    #swf-file-input {
+      display: none;
+    }
+
+    .search-input {
+      width: 100%;
+      padding: 7px 10px;
+      background-color: #141414;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      color: #e0e0e0;
+      font-size: 12px;
+      outline: none;
+    }
+
+    .search-input:focus {
+      border-color: #666;
+    }
+
+    .status-bar {
+      padding: 10px 16px;
+      font-size: 12px;
+      color: #888;
+      border-bottom: 1px solid #2a2a2a;
+    }
+
+    .game-list {
+      flex: 1;
+      overflow-y: auto;
+      list-style: none;
+    }
+
+    .game-list li {
+      padding: 10px 16px;
+      border-bottom: 1px solid #262626;
+      font-size: 13px;
+      cursor: pointer;
+      color: #ccc;
+      transition: background-color 0.1s;
+      white-space: nowrap;
+      overflow: hidden;
+      text-overflow: ellipsis;
+    }
+
+    .game-list li:hover {
+      background-color: #2a2a2a;
+      color: #fff;
+    }
+
+    .game-list li.active {
+      background-color: #333;
+      color: #fff;
+      font-weight: 600;
+    }
+
+    /* Main Content */
+    .main-content {
+      flex: 1;
+      display: flex;
+      flex-direction: column;
+      background-color: #0d0d0d;
+      height: 100%;
+    }
+
+    .top-bar {
+      height: 48px;
+      background-color: #181818;
+      border-bottom: 1px solid #333;
+      padding: 0 16px;
+      display: flex;
+      align-items: center;
+      justify-content: space-between;
+    }
+
+    .current-game-title {
+      font-size: 14px;
+      color: #aaa;
+    }
+
+    .controls {
+      display: flex;
+      gap: 8px;
+    }
+
+    .control-btn {
+      padding: 6px 12px;
+      background-color: #262626;
+      color: #ddd;
+      border: 1px solid #3a3a3a;
+      border-radius: 4px;
+      font-size: 12px;
+      cursor: pointer;
+    }
+
+    .control-btn:hover:not(:disabled) {
+      background-color: #333;
+      color: #fff;
+    }
+
+    .control-btn:disabled {
+      opacity: 0.4;
+      cursor: not-allowed;
+    }
+
+    .player-stage {
+      flex: 1;
+      display: flex;
+      align-items: center;
+      justify-content: center;
+      position: relative;
+      overflow: hidden;
+    }
+
+    .placeholder {
+      text-align: center;
+      max-width: 400px;
+      padding: 24px;
+    }
+
+    .placeholder h2 {
+      font-size: 18px;
+      font-weight: 600;
+      color: #ddd;
+      margin-bottom: 8px;
+    }
+
+    .placeholder p {
+      font-size: 13px;
+      color: #777;
+      line-height: 1.5;
+    }
+
+    #ruffle-container {
+      width: 100%;
+      height: 100%;
+      display: none;
+      align-items: center;
+      justify-content: center;
+    }
+
+    #ruffle-container ruffle-player {
+      width: 100%;
+      height: 100%;
+    }
+  </style>
+</head>
+<body>
+
+  <div class="sidebar">
+    <div class="sidebar-header">
+      <h1>SlopFlash</h1>
+      <p>Archive + Local SWF Loader</p>
+      <label for="swf-file-input" class="upload-btn">+ Upload Local .SWF</label>
+      <input type="file" id="swf-file-input" accept=".swf" />
+      <input type="text" id="search-input" class="search-input" placeholder="Search games..." />
+    </div>
+    <div class="status-bar" id="archive-status">Fetching games from archive...</div>
+    <ul class="game-list" id="game-list"></ul>
+  </div>
+
+  <div class="main-content">
+    <div class="top-bar">
+      <div class="current-game-title" id="current-title">No game loaded</div>
+      <div class="controls">
+        <button class="control-btn" id="download-btn" disabled>Download .SWF</button>
+        <button class="control-btn" id="fullscreen-btn" disabled>Fullscreen</button>
+      </div>
+    </div>
+
+    <div class="player-stage" id="player-stage">
+      <div class="placeholder" id="placeholder">
+        <h2>Select a game or upload an SWF</h2>
+        <p>Choose any classic Flash title from the archive on the left, or upload your own .swf file from your device to play immediately.</p>
+      </div>
+      <div id="ruffle-container"></div>
+    </div>
+  </div>
+
+  <script src="https://unpkg.com/@ruffle-rs/ruffle"></script>
+  <script>
+    const CDN_BASE = 'https://cdn.jsdelivr.net/gh/AmmarSAA/flash-games-directory/';
+    const API_LIST_URL = 'https://data.jsdelivr.net/v1/package/gh/AmmarSAA/flash-games-directory@main/flat';
+    const GITHUB_TREE_URL = 'https://api.github.com/repos/AmmarSAA/flash-games-directory/git/trees/main?recursive=1';
+
+    const gameListEl = document.getElementById('game-list');
+    const archiveStatusEl = document.getElementById('archive-status');
+    const currentTitleEl = document.getElementById('current-title');
+    const downloadBtn = document.getElementById('download-btn');
+    const fullscreenBtn = document.getElementById('fullscreen-btn');
+    const placeholderEl = document.getElementById('placeholder');
+    const ruffleContainer = document.getElementById('ruffle-container');
+    const fileInput = document.getElementById('swf-file-input');
+    const searchInput = document.getElementById('search-input');
+
+    let allGames = [];
+    let currentSwfUrl = null;
+    let currentSwfName = 'game.swf';
+    let rufflePlayer = null;
+
+    async function fetchArchiveGames() {
+      try {
+        let swfPaths = [];
+
+        // Primary: jsDelivr flat package file index for AmmarSAA/flash-games-directory
+        try {
+          const res = await fetch(API_LIST_URL);
+          if (res.ok) {
+            const data = await res.json();
+            if (Array.isArray(data.files)) {
+              swfPaths = data.files
+                .map(f => f.name.replace(/^\/+/, ''))
+                .filter(name => name.toLowerCase().endsWith('.swf'));
+            }
+          }
+        } catch (e) {
+          console.warn('jsDelivr package index fallback to GitHub API', e);
+        }
+
+        // Fallback: GitHub repository tree API
+        if (swfPaths.length === 0) {
+          const ghRes = await fetch(GITHUB_TREE_URL);
+          if (!ghRes.ok) throw new Error('Could not fetch file list');
+          const ghData = await ghRes.json();
+          swfPaths = (ghData.tree || [])
+            .filter(item => item.type === 'blob' && item.path.toLowerCase().endsWith('.swf'))
+            .map(item => item.path);
+        }
+
+        if (swfPaths.length === 0) {
+          archiveStatusEl.textContent = 'No .SWF games found in archive.';
+          return;
+        }
+
+        allGames = swfPaths
+          .map(path => {
+            const fileName = path.split('/').pop();
+            const title = fileName.replace(/\.swf$/i, '');
+            const encodedPath = path.split('/').map(encodeURIComponent).join('/');
+            return {
+              title,
+              fileName,
+              url: CDN_BASE + encodedPath
+            };
+          })
+          .sort((a, b) => a.title.localeCompare(b.title));
+
+        archiveStatusEl.textContent = `${allGames.length} games loaded`;
+        renderGameList(allGames);
+      } catch (err) {
+        archiveStatusEl.textContent = 'Failed to fetch games from archive.';
+        console.error(err);
+      }
+    }
+
+    function renderGameList(games) {
+      gameListEl.innerHTML = '';
+      games.forEach(game => {
+        const li = document.createElement('li');
+        li.textContent = game.title;
+        li.title = game.title;
+        li.addEventListener('click', () => {
+          document.querySelectorAll('.game-list li').forEach(el => el.classList.remove('active'));
+          li.classList.add('active');
+          loadSwfIntoRuffle(game.url, game.title, game.fileName);
+        });
+        gameListEl.appendChild(li);
+      });
+    }
+
+    function loadSwfIntoRuffle(url, displayTitle, fileName) {
+      currentTitleEl.textContent = `Loading: ${displayTitle}...`;
+      placeholderEl.style.display = 'none';
+      ruffleContainer.style.display = 'flex';
+      ruffleContainer.innerHTML = '';
+
+      const ruffle = window.RufflePlayer.newest();
+      rufflePlayer = ruffle.createPlayer();
+      ruffleContainer.appendChild(rufflePlayer);
+
+      rufflePlayer.load(url).then(() => {
+        currentTitleEl.textContent = displayTitle;
+        currentSwfUrl = url;
+        currentSwfName = fileName || 'game.swf';
+        downloadBtn.disabled = false;
+        fullscreenBtn.disabled = false;
+      }).catch(err => {
+        currentTitleEl.textContent = `Failed to play ${displayTitle}`;
+        console.error(err);
+      });
+    }
+
+    searchInput.addEventListener('input', (e) => {
+      const term = e.target.value.toLowerCase().trim();
+      const filtered = allGames.filter(g => g.title.toLowerCase().includes(term));
+      renderGameList(filtered);
+    });
+
+    fileInput.addEventListener('change', (e) => {
+      const file = e.target.files[0];
+      if (!file) return;
+
+      document.querySelectorAll('.game-list li').forEach(el => el.classList.remove('active'));
+      const objectUrl = URL.createObjectURL(file);
+      loadSwfIntoRuffle(objectUrl, file.name, file.name);
+    });
+
+    downloadBtn.addEventListener('click', async () => {
+      if (!currentSwfUrl) return;
+      try {
+        const res = await fetch(currentSwfUrl);
+        const blob = await res.blob();
+        const blobUrl = URL.createObjectURL(blob);
+        const a = document.createElement('a');
+        a.href = blobUrl;
+        a.download = currentSwfName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+        URL.revokeObjectURL(blobUrl);
+      } catch (err) {
+        const a = document.createElement('a');
+        a.href = currentSwfUrl;
+        a.download = currentSwfName;
+        document.body.appendChild(a);
+        a.click();
+        document.body.removeChild(a);
+      }
+    });
+
+    fullscreenBtn.addEventListener('click', () => {
+      if (rufflePlayer && rufflePlayer.requestFullscreen) {
+        rufflePlayer.requestFullscreen();
+      } else if (ruffleContainer.requestFullscreen) {
+        ruffleContainer.requestFullscreen();
+      }
+    });
+
+    fetchArchiveGames();
+  </script>
+</body>
+</html>
